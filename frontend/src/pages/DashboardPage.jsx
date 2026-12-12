@@ -1,11 +1,13 @@
+import { Suspense, lazy } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import ActionBoard from "../components/ActionBoard";
-import DashboardCharts from "../components/DashboardCharts";
 import EmailInbox from "../components/EmailInbox";
 import { DashboardSkeleton } from "../components/Skeletons";
 import StatsCards from "../components/StatsCards";
 import { useAuth } from "../context/AuthContext";
+
+const DashboardCharts = lazy(() => import("../components/DashboardCharts"));
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -75,7 +77,20 @@ export default function DashboardPage() {
         onCardClick={(targetRoute) => navigate(targetRoute)}
       />
 
-      <DashboardCharts emails={emails} tickets={tickets} />
+      <Suspense
+        fallback={
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+              />
+            ))}
+          </div>
+        }
+      >
+        <DashboardCharts emails={emails} tickets={tickets} />
+      </Suspense>
 
       <EmailInbox
         emails={emails}

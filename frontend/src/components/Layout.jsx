@@ -272,7 +272,7 @@ export default function Layout() {
                   setSimIndex((prev) => prev + 1);
                 }}
                 disabled={createSimulated.isPending}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>Simulate Email</span>

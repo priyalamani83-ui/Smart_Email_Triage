@@ -79,7 +79,7 @@ function SettingsForm({ settings, isSaving, updateSettings }) {
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-50 ${
               settings.gmailConnected
                 ? "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
-                : "bg-teal-600 text-white hover:bg-teal-700"
+                : "bg-teal-700 text-white hover:bg-teal-800"
             }`}
           >
             {settings.gmailConnected ? "Disconnect Gmail" : "Connect Gmail"}
@@ -131,7 +131,7 @@ function SettingsForm({ settings, isSaving, updateSettings }) {
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
             >
               {isSaving ? "Saving..." : "Save SLA Targets"}
             </button>

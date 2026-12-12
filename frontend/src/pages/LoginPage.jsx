@@ -132,7 +132,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isVerifying}
-              className="w-full rounded-xl bg-teal-600 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"
+              className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
             >
               {isVerifying ? "Signing in..." : "Sign in with JWT"}
             </button>

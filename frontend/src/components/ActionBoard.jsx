@@ -245,7 +245,9 @@ export default function ActionBoard({
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                       {column.label}
                     </h3>
-                    <p className="text-[11px] text-slate-400">{column.description}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {column.description}
+                    </p>
                   </div>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {columnTickets.length}
@@ -253,7 +255,7 @@ export default function ActionBoard({
                 </div>
 
                 {columnTickets.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400 dark:border-slate-800">
+                  <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
                     Drop a ticket here or none in {column.label}
                   </div>
                 ) : (
