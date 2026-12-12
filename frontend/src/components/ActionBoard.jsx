@@ -106,7 +106,8 @@ export default function ActionBoard({
             </span>
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Drag cards across New, In Progress, Waiting, and Resolved or switch to table view
+            Drag cards across New, In Progress, Waiting, and Resolved or switch to table
+            view
           </p>
         </div>
 
@@ -215,9 +216,7 @@ export default function ActionBoard({
           }`}
         >
           {columnsToShow.map((column) => {
-            const columnTickets = filteredTickets.filter(
-              (t) => t.status === column.id
-            );
+            const columnTickets = filteredTickets.filter((t) => t.status === column.id);
             const isOver = dropColumnId === column.id;
 
             return (
@@ -334,9 +333,7 @@ export default function ActionBoard({
                             <select
                               aria-label={`Change status for ${ticket.id}`}
                               value={ticket.status}
-                              onChange={(e) =>
-                                onStatusChange(ticket.id, e.target.value)
-                              }
+                              onChange={(e) => onStatusChange(ticket.id, e.target.value)}
                               className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                             >
                               {KANBAN_COLUMNS.map((col) => (
@@ -414,9 +411,7 @@ export default function ActionBoard({
                           <select
                             aria-label={`Status for ${ticket.id}`}
                             value={ticket.status}
-                            onChange={(e) =>
-                              onStatusChange(ticket.id, e.target.value)
-                            }
+                            onChange={(e) => onStatusChange(ticket.id, e.target.value)}
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                           >
                             {KANBAN_COLUMNS.map((col) => (

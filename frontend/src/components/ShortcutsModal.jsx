@@ -28,7 +28,10 @@ export default function ShortcutsModal({ isOpen, onClose }) {
       >
         <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <Keyboard className="h-5 w-5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+            <Keyboard
+              className="h-5 w-5 text-teal-600 dark:text-teal-400"
+              aria-hidden="true"
+            />
             <h2
               id="shortcuts-modal-title"
               className="text-base font-bold text-slate-900 dark:text-white"

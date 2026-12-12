@@ -33,9 +33,7 @@ export function useUpdateEmail() {
       await queryClient.cancelQueries({ queryKey: ["emails"] });
       const previous = queryClient.getQueryData(["emails"]);
       queryClient.setQueryData(["emails"], (old = []) =>
-        old.map((email) =>
-          email.id === emailId ? { ...email, ...updates } : email
-        )
+        old.map((email) => (email.id === emailId ? { ...email, ...updates } : email))
       );
       return { previous };
     },
@@ -66,8 +64,7 @@ export function useCreateSimulatedEmail(onInspectEmail) {
 
   return useMutation({
     mutationFn: async (index = 0) => {
-      const tpl =
-        SIMULATED_EMAIL_TEMPLATES[index % SIMULATED_EMAIL_TEMPLATES.length];
+      const tpl = SIMULATED_EMAIL_TEMPLATES[index % SIMULATED_EMAIL_TEMPLATES.length];
       const suffix = index >= SIMULATED_EMAIL_TEMPLATES.length ? ` (#${index + 1})` : "";
       const payload = {
         senderName: tpl.senderName,

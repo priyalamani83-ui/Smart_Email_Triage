@@ -35,8 +35,7 @@ export async function apiRequest(path, options = {}) {
 
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    const message =
-      body?.detail || `Request failed with status ${response.status}`;
+    const message = body?.detail || `Request failed with status ${response.status}`;
     throw new ApiError(message, response.status, body);
   }
 

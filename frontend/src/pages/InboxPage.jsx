@@ -32,9 +32,7 @@ export default function InboxPage() {
         <h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">
           Failed to fetch customer inbox
         </h2>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          {error.message}
-        </p>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{error.message}</p>
         <div className="mt-5 flex justify-center gap-3">
           <button
             type="button"

@@ -52,7 +52,10 @@ export default function DashboardCharts({ emails = [], tickets = [] }) {
         </div>
         <div className="h-64 w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={volumeData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+            <AreaChart
+              data={volumeData}
+              margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+            >
               <defs>
                 <linearGradient id="emailGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#14b8a6" stopOpacity={0.35} />
@@ -65,7 +68,12 @@ export default function DashboardCharts({ emails = [], tickets = [] }) {
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis dataKey="day" stroke={axisColor} fontSize={12} tickLine={false} />
-              <YAxis stroke={axisColor} fontSize={12} tickLine={false} allowDecimals={false} />
+              <YAxis
+                stroke={axisColor}
+                fontSize={12}
+                tickLine={false}
+                allowDecimals={false}
+              />
               <Tooltip contentStyle={tooltipStyle} />
               <Legend wrapperStyle={{ fontSize: "12px" }} />
               <Area
@@ -107,8 +115,17 @@ export default function DashboardCharts({ emails = [], tickets = [] }) {
               layout="vertical"
               margin={{ top: 4, right: 16, left: 10, bottom: 0 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={false} />
-              <XAxis type="number" stroke={axisColor} fontSize={12} allowDecimals={false} />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke={gridColor}
+                horizontal={false}
+              />
+              <XAxis
+                type="number"
+                stroke={axisColor}
+                fontSize={12}
+                allowDecimals={false}
+              />
               <YAxis
                 type="category"
                 dataKey="shortName"

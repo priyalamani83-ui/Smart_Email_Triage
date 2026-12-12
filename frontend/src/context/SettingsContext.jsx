@@ -144,12 +144,18 @@ export function SettingsProvider({ children }) {
       saveFilter,
       deleteSavedFilter,
     }),
-    [settings, isLoading, mutation.isPending, mutation.mutateAsync, savedFilters, saveFilter, deleteSavedFilter]
+    [
+      settings,
+      isLoading,
+      mutation.isPending,
+      mutation.mutateAsync,
+      savedFilters,
+      saveFilter,
+      deleteSavedFilter,
+    ]
   );
 
-  return (
-    <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>
-  );
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 
 export function useSettings() {

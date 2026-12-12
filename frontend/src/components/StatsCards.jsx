@@ -17,8 +17,7 @@ export default function StatsCards({
       footerLeft: `${unreadEmails} unread in queue`,
       footerRight: "View Inbox",
       icon: Mail,
-      iconTone:
-        "bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300",
+      iconTone: "bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300",
       accentTone: "text-teal-700 dark:text-teal-400",
       targetRoute: "/inbox",
     },
@@ -29,8 +28,7 @@ export default function StatsCards({
       footerLeft: "Requires immediate triage",
       footerRight: "Inspect Critical",
       icon: AlertOctagon,
-      iconTone:
-        "bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300",
+      iconTone: "bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300",
       accentTone:
         criticalOpen > 0
           ? "text-rose-700 dark:text-rose-400"
@@ -44,8 +42,7 @@ export default function StatsCards({
       footerLeft: "Active breached tickets",
       footerRight: "Open Board",
       icon: AlertTriangle,
-      iconTone:
-        "bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300",
+      iconTone: "bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300",
       accentTone:
         slaBreached > 0
           ? "text-rose-700 dark:text-rose-400"
@@ -59,8 +56,7 @@ export default function StatsCards({
       footerLeft: "Across resolved tickets",
       footerRight: "SLA Settings",
       icon: Timer,
-      iconTone:
-        "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300",
+      iconTone: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300",
       accentTone: "text-indigo-700 dark:text-indigo-400",
       targetRoute: "/settings",
     },

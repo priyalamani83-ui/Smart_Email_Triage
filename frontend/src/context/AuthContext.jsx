@@ -9,11 +9,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { authApi } from "../api/auth";
 import { AUTH_TOKEN_KEY, DEMO_MODE_KEY } from "../api/client";
-import {
-  createDemoEmails,
-  createDemoTickets,
-  DEMO_SETTINGS,
-} from "../utils/demoData";
+import { createDemoEmails, createDemoTickets, DEMO_SETTINGS } from "../utils/demoData";
 
 const AuthContext = createContext(null);
 

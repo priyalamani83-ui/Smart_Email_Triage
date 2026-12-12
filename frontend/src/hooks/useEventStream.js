@@ -9,9 +9,7 @@ export function useEventStream(onInspectEmail) {
   const { addToast } = useToast();
   const queryClient = useQueryClient();
 
-  const [status, setStatus] = useState(() =>
-    isDemoMode ? "demo" : "connecting"
-  );
+  const [status, setStatus] = useState(() => (isDemoMode ? "demo" : "connecting"));
   const [lastEventAt, setLastEventAt] = useState(null);
 
   const seenCriticalRef = useRef(new Set());

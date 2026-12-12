@@ -66,7 +66,9 @@ export default function EmailInbox({
     });
   }, [emails, searchQuery, priorityFilter, categoryFilter, unreadOnly, sortBy]);
 
-  const totalPages = compact ? 1 : Math.max(1, Math.ceil(filteredEmails.length / PAGE_SIZE));
+  const totalPages = compact
+    ? 1
+    : Math.max(1, Math.ceil(filteredEmails.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const visibleEmails = compact
     ? filteredEmails.slice(0, 4)
@@ -222,7 +224,10 @@ export default function EmailInbox({
           </div>
 
           {showSaveForm ? (
-            <form onSubmit={handleSaveCurrentFilter} className="flex items-center gap-1.5">
+            <form
+              onSubmit={handleSaveCurrentFilter}
+              className="flex items-center gap-1.5"
+            >
               <input
                 type="text"
                 placeholder="Filter preset name..."
@@ -296,10 +301,7 @@ export default function EmailInbox({
                     {email.company} · {email.receivedAt}
                   </span>
                   {email.unread && (
-                    <span
-                      className="h-2 w-2 rounded-full bg-teal-500"
-                      title="Unread"
-                    />
+                    <span className="h-2 w-2 rounded-full bg-teal-500" title="Unread" />
                   )}
                 </div>
 

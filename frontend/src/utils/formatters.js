@@ -42,7 +42,7 @@ export function buildVolumeSeries(emails = [], tickets = []) {
     buckets.push({
       key,
       day: i === 0 ? "Today" : dayNames[d.getDay()],
-      emails: i === 0 ? 0 : baseline[6 - i - 1] ?? 10,
+      emails: i === 0 ? 0 : (baseline[6 - i - 1] ?? 10),
       resolved: i === 0 ? 0 : Math.max(4, Math.round((baseline[6 - i - 1] ?? 10) * 0.72)),
     });
   }
@@ -60,8 +60,8 @@ export function buildVolumeSeries(emails = [], tickets = []) {
     const dayKey = ticket.resolvedAt
       ? String(ticket.resolvedAt).slice(0, 10)
       : ticket.createdAt
-      ? String(ticket.createdAt).slice(0, 10)
-      : null;
+        ? String(ticket.createdAt).slice(0, 10)
+        : null;
     const match = buckets.find((b) => b.key === dayKey) || buckets[buckets.length - 1];
     if (match) {
       match.resolved += 1;
@@ -74,7 +74,9 @@ export function buildVolumeSeries(emails = [], tickets = []) {
 export function buildCategorySplit(emails = []) {
   return CLASSIFICATIONS.map((category) => ({
     name: category,
-    shortName: category.replace("Technical Issue", "Technical").replace("Account Access", "Access"),
+    shortName: category
+      .replace("Technical Issue", "Technical")
+      .replace("Account Access", "Access"),
     count: emails.filter((e) => e.classification === category).length,
   }));
 }

@@ -41,7 +41,8 @@ function SettingsForm({ settings, isSaving, updateSettings }) {
                 Gmail Inbox Integration
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Connect your support Gmail mailbox for automatic OAuth sync &amp; live triage
+                Connect your support Gmail mailbox for automatic OAuth sync &amp; live
+                triage
               </p>
             </div>
           </div>

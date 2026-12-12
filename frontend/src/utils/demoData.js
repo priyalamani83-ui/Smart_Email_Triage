@@ -13,8 +13,7 @@ export function createDemoEmails() {
       subject: "Production API returning 503 errors across Mumbai region",
       preview:
         "Our payment webhook pipeline has been failing with HTTP 503 since 09:40 IST. Enterprise checkout is impacted...",
-      body:
-        "Hi Support Team,\n\nOur production payment webhook pipeline has been failing with HTTP 503 errors since 09:40 IST in the Mumbai region. Roughly 1,400 transactions per minute are stalling.\n\nWe need immediate engineering escalation and an incident bridge link as per our Enterprise SLA.\n\nRegards,\nAnanya Sharma\nVP Engineering, FinScale Technologies",
+      body: "Hi Support Team,\n\nOur production payment webhook pipeline has been failing with HTTP 503 errors since 09:40 IST in the Mumbai region. Roughly 1,400 transactions per minute are stalling.\n\nWe need immediate engineering escalation and an incident bridge link as per our Enterprise SLA.\n\nRegards,\nAnanya Sharma\nVP Engineering, FinScale Technologies",
       receivedAt: "10 mins ago",
       classification: "Technical Issue",
       priority: "Critical",
@@ -40,8 +39,7 @@ export function createDemoEmails() {
       subject: "Urgent: Suspicious OAuth token activity detected on admin tenant",
       preview:
         "We noticed unrecognized API token generation from an unknown IP range at 03:15 AM. Please revoke sessions...",
-      body:
-        "Hello Security Team,\n\nDuring our morning audit we noticed unrecognized OAuth token creation on our primary admin tenant from an unfamiliar IP block (185.x.x.x).\n\nPlease temporarily lock external token issuance and send us the full audit log export immediately.\n\nThanks,\nRohan Mehta\nCISO, MedGrid Health",
+      body: "Hello Security Team,\n\nDuring our morning audit we noticed unrecognized OAuth token creation on our primary admin tenant from an unfamiliar IP block (185.x.x.x).\n\nPlease temporarily lock external token issuance and send us the full audit log export immediately.\n\nThanks,\nRohan Mehta\nCISO, MedGrid Health",
       receivedAt: "28 mins ago",
       classification: "Security",
       priority: "Critical",
@@ -67,8 +65,7 @@ export function createDemoEmails() {
       subject: "Duplicate invoice charged twice for April Enterprise plan",
       preview:
         "Invoice #INV-8831 was debited twice on our corporate card yesterday ($2,400 x 2). Requesting urgent refund...",
-      body:
-        "Hi Billing Team,\n\nWe were charged twice for Invoice #INV-8831 on our corporate Visa card yesterday ($2,400 each). Our finance team is closing monthly books tomorrow.\n\nCould you process the duplicate reversal and confirm the refund reference ID?\n\nBest,\nPriya Nair\nFinance Controller, BrightCart Retail",
+      body: "Hi Billing Team,\n\nWe were charged twice for Invoice #INV-8831 on our corporate Visa card yesterday ($2,400 each). Our finance team is closing monthly books tomorrow.\n\nCould you process the duplicate reversal and confirm the refund reference ID?\n\nBest,\nPriya Nair\nFinance Controller, BrightCart Retail",
       receivedAt: "1 hr ago",
       classification: "Billing",
       priority: "High",
@@ -94,8 +91,7 @@ export function createDemoEmails() {
       subject: "SSO SAML login failing for 45 newly onboarded warehouse operators",
       preview:
         "After updating Okta certificate metadata, new operators receive 'Invalid Assertion' on login...",
-      body:
-        "Hi Team,\n\nAfter rotating our Okta SAML certificate this morning, 45 newly onboarded warehouse operators are blocked with an 'Invalid Assertion Signature' error.\n\nExisting users with cached sessions can still access the portal, but new logins fail.\n\nPlease help verify our metadata XML.\n\nVikram Desai\nIT Operations, LogiPulse",
+      body: "Hi Team,\n\nAfter rotating our Okta SAML certificate this morning, 45 newly onboarded warehouse operators are blocked with an 'Invalid Assertion Signature' error.\n\nExisting users with cached sessions can still access the portal, but new logins fail.\n\nPlease help verify our metadata XML.\n\nVikram Desai\nIT Operations, LogiPulse",
       receivedAt: "2 hrs ago",
       classification: "Account Access",
       priority: "High",
@@ -121,8 +117,7 @@ export function createDemoEmails() {
       subject: "SLA credit request for Tuesday analytics dashboard downtime",
       preview:
         "Our reporting portal was unavailable for 2 hours 15 minutes during exam week. Requesting SLA credit review...",
-      body:
-        "Dear Account Manager,\n\nDuring Tuesday's exam analytics window, our reporting dashboard experienced 2 hours and 15 minutes of downtime. Under our Gold SLA tier, we would like to submit an SLA service credit request for this billing cycle.\n\nAttached are our timestamp logs.\n\nWarm regards,\nMeera Krishnan\nDirector of Ops, EduSpark",
+      body: "Dear Account Manager,\n\nDuring Tuesday's exam analytics window, our reporting dashboard experienced 2 hours and 15 minutes of downtime. Under our Gold SLA tier, we would like to submit an SLA service credit request for this billing cycle.\n\nAttached are our timestamp logs.\n\nWarm regards,\nMeera Krishnan\nDirector of Ops, EduSpark",
       receivedAt: "3 hrs ago",
       classification: "Refund / SLA",
       priority: "Medium",
@@ -148,8 +143,7 @@ export function createDemoEmails() {
       subject: "Database export CSV timing out for >100k rows",
       preview:
         "Whenever our compliance team exports quarterly logs above 100k records, the browser request times out after 60s...",
-      body:
-        "Hi Support,\n\nWhenever our compliance team tries to export quarterly transaction logs exceeding 100,000 rows, the CSV download times out at 60 seconds.\n\nIs there an asynchronous export option or CLI endpoint we should use?\n\nThanks,\nArjun Kapoor",
+      body: "Hi Support,\n\nWhenever our compliance team tries to export quarterly transaction logs exceeding 100,000 rows, the CSV download times out at 60 seconds.\n\nIs there an asynchronous export option or CLI endpoint we should use?\n\nThanks,\nArjun Kapoor",
       receivedAt: "5 hrs ago",
       classification: "Technical Issue",
       priority: "Medium",
@@ -175,8 +169,7 @@ export function createDemoEmails() {
       subject: "Request to support custom webhook headers for Slack & Jira bridges",
       preview:
         "Our internal security gateway requires a custom X-Gateway-Key header on outbound webhooks...",
-      body:
-        "Hey Product Team,\n\nWe love the real-time triage webhooks! To connect them directly to our internal Jira bridge, our API gateway requires a configurable custom header (X-Gateway-Key).\n\nCould this be added to the Q2 roadmap?\n\nBest,\nSneha Kulkarni\nPlatform Lead, CloudNest",
+      body: "Hey Product Team,\n\nWe love the real-time triage webhooks! To connect them directly to our internal Jira bridge, our API gateway requires a configurable custom header (X-Gateway-Key).\n\nCould this be added to the Q2 roadmap?\n\nBest,\nSneha Kulkarni\nPlatform Lead, CloudNest",
       receivedAt: "Yesterday",
       classification: "Feature Request",
       priority: "Low",
@@ -202,8 +195,7 @@ export function createDemoEmails() {
       subject: "Critical: Fleet dispatch alerts delayed by 40+ minutes",
       preview:
         "Dispatch notification emails and SMS triggers are queued with severe latency since midnight...",
-      body:
-        "Urgent Support,\n\nOur fleet dispatch alerts have been delayed by 40+ minutes since midnight IST. Drivers are missing dock schedules at three hubs.\n\nPlease inspect our notification queue workers immediately.\n\nKarthik Iyer\nHead of Logistics, Velox Freight",
+      body: "Urgent Support,\n\nOur fleet dispatch alerts have been delayed by 40+ minutes since midnight IST. Drivers are missing dock schedules at three hubs.\n\nPlease inspect our notification queue workers immediately.\n\nKarthik Iyer\nHead of Logistics, Velox Freight",
       receivedAt: "42 mins ago",
       classification: "Technical Issue",
       priority: "Critical",

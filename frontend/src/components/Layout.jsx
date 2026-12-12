@@ -1,14 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import {
-  Keyboard,
-  Menu,
-  Moon,
-  Plus,
-  RotateCcw,
-  Search,
-  Sun,
-} from "lucide-react";
+import { Keyboard, Menu, Moon, Plus, RotateCcw, Search, Sun } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useSettings } from "../context/SettingsContext";
 import { useTheme } from "../context/ThemeContext";
@@ -111,9 +103,7 @@ export default function Layout() {
     const unreadEmails = emails.filter((e) => e.unread).length;
     const criticalOpen =
       emails.filter((e) => e.priority === "Critical" && !e.triaged).length +
-      tickets.filter(
-        (t) => t.priority === "Critical" && t.status !== "Resolved"
-      ).length;
+      tickets.filter((t) => t.priority === "Critical" && t.status !== "Resolved").length;
     const openTickets = tickets.filter((t) => t.status !== "Resolved").length;
     const slaBreached = tickets.filter(
       (t) => getSlaState(t, nowMs, slaTargets).state === "breached"
@@ -122,13 +112,15 @@ export default function Layout() {
     const resolvedDurations = tickets
       .filter((t) => t.resolvedAt && t.createdAt)
       .map((t) =>
-        Math.max(1, Math.round((Date.parse(t.resolvedAt) - Date.parse(t.createdAt)) / 60000))
+        Math.max(
+          1,
+          Math.round((Date.parse(t.resolvedAt) - Date.parse(t.createdAt)) / 60000)
+        )
       );
     const avgResponseMinutes =
       resolvedDurations.length > 0
         ? Math.round(
-            resolvedDurations.reduce((acc, v) => acc + v, 0) /
-              resolvedDurations.length
+            resolvedDurations.reduce((acc, v) => acc + v, 0) / resolvedDurations.length
           )
         : 24;
 
@@ -218,10 +210,8 @@ export default function Layout() {
     },
     onInspectEmail: handleInspectEmail,
     onCreateTicket: (email) => createTicket.mutate(email),
-    onUpdateTicket: (ticketId, updates) =>
-      updateTicket.mutate({ ticketId, updates }),
-    onUpdateEmail: (emailId, updates) =>
-      updateEmail.mutate({ emailId, updates }),
+    onUpdateTicket: (ticketId, updates) => updateTicket.mutate({ ticketId, updates }),
+    onUpdateEmail: (emailId, updates) => updateEmail.mutate({ emailId, updates }),
   };
 
   return (
@@ -326,7 +316,8 @@ export default function Layout() {
           <div className="border-b border-teal-200 bg-teal-50/80 px-4 py-2 text-xs text-teal-900 md:px-7 dark:border-teal-900/60 dark:bg-teal-950/40 dark:text-teal-200">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                <strong>Demo Mode:</strong> Exploring with interactive sample data. Changes stay in your browser session.
+                <strong>Demo Mode:</strong> Exploring with interactive sample data.
+                Changes stay in your browser session.
               </span>
               <button
                 type="button"
@@ -371,10 +362,7 @@ export default function Layout() {
         }
       />
 
-      <ShortcutsModal
-        isOpen={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-      />
+      <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ToastContainer />
     </div>
   );

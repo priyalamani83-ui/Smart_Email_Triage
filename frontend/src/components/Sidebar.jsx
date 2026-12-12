@@ -123,7 +123,9 @@ export default function Sidebar({ isOpen, onClose, counts }) {
           <div className="rounded-xl border border-white/10 bg-white/5 p-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-white">
               <span className="h-2 w-2 rounded-full bg-teal-400 animate-live-dot" />
-              <span>{isDemoMode ? "Interactive Demo Mode" : "Live FastAPI Connected"}</span>
+              <span>
+                {isDemoMode ? "Interactive Demo Mode" : "Live FastAPI Connected"}
+              </span>
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
               {isDemoMode
@@ -139,12 +141,8 @@ export default function Sidebar({ isOpen, onClose, counts }) {
                   {user.avatar || "PL"}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-white">
-                    {user.name}
-                  </p>
-                  <p className="truncate text-[11px] text-slate-400">
-                    {user.role}
-                  </p>
+                  <p className="truncate text-xs font-semibold text-white">{user.name}</p>
+                  <p className="truncate text-[11px] text-slate-400">{user.role}</p>
                 </div>
               </div>
 

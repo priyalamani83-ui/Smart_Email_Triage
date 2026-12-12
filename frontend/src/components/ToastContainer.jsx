@@ -27,8 +27,8 @@ export default function ToastContainer() {
           toast.tone === "critical"
             ? AlertOctagon
             : toast.tone === "success"
-            ? CheckCircle2
-            : Info;
+              ? CheckCircle2
+              : Info;
 
         return (
           <div
@@ -40,9 +40,7 @@ export default function ToastContainer() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">{toast.title}</p>
               {toast.message && (
-                <p className="mt-0.5 line-clamp-2 text-xs opacity-90">
-                  {toast.message}
-                </p>
+                <p className="mt-0.5 line-clamp-2 text-xs opacity-90">{toast.message}</p>
               )}
               {toast.actionLabel && toast.onAction && (
                 <button

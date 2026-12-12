@@ -40,7 +40,8 @@ export default function DashboardPage() {
           Unable to load live triage data
         </h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          {error.message}. Start FastAPI with <code>npm run backend</code> or explore Demo Mode.
+          {error.message}. Start FastAPI with <code>npm run backend</code> or explore Demo
+          Mode.
         </p>
         <div className="mt-5 flex justify-center gap-3">
           <button
@@ -91,12 +92,8 @@ export default function DashboardPage() {
         nowMs={nowMs}
         slaTargets={slaTargets}
         searchQuery={searchQuery}
-        onStatusChange={(ticketId, status) =>
-          onUpdateTicket(ticketId, { status })
-        }
-        onAssigneeChange={(ticketId, assignee) =>
-          onUpdateTicket(ticketId, { assignee })
-        }
+        onStatusChange={(ticketId, status) => onUpdateTicket(ticketId, { status })}
+        onAssigneeChange={(ticketId, assignee) => onUpdateTicket(ticketId, { assignee })}
         onInspectEmail={onInspectEmail}
         compact
         onViewAll={() => navigate("/board")}

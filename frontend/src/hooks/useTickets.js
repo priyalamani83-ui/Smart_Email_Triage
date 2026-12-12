@@ -36,7 +36,8 @@ export function useCreateTicketFromEmail() {
           priority: email.priority,
           status: "Pending",
           assignee: "Unassigned",
-          slaLabel: slaMins < 60 ? `Due in ${slaMins}m` : `Due in ${Math.round(slaMins / 60)}h`,
+          slaLabel:
+            slaMins < 60 ? `Due in ${slaMins}m` : `Due in ${Math.round(slaMins / 60)}h`,
           slaDueAt: new Date(Date.now() + slaMins * 60_000).toISOString(),
           isOverdue: false,
           snoozedUntil: null,

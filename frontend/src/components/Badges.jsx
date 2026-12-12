@@ -96,8 +96,8 @@ export function SlaTimerBadge({ ticket, nowMs, slaTargets }) {
     sla.state === "resolved"
       ? CheckCircle2
       : sla.state === "breached"
-      ? AlertTriangle
-      : Clock;
+        ? AlertTriangle
+        : Clock;
 
   return (
     <span
