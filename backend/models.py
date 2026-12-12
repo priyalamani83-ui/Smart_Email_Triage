@@ -133,11 +133,15 @@ class EmailCreate(BaseModel):
         return cleaned
 
     @field_validator(
-        "senderName", "company", "subject", "body", mode="after"
+        "senderName", "company", "subject", "body", mode="before"
     )
     @classmethod
-    def strip_required_text(cls, value: str) -> str:
-        return value.strip()
+    def strip_required_text(cls, value: object) -> object:
+        # Runs before length checks so whitespace-only input is rejected
+        # by min_length instead of passing as a non-empty string.
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
 
 class EmailUpdate(BaseModel):

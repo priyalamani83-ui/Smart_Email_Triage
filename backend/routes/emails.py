@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -67,20 +67,46 @@ def serialize_email(email: Email) -> dict:
     }
 
 
+def _next_email_id(db: Session) -> str:
+    """Next EML-<n> id from the maximum existing suffix (never reused,
+    even after deletions — unlike the old count-based scheme)."""
+    rows = (
+        db.query(Email.id)
+        .filter(Email.id.like("EML-%"))
+        .all()
+    )
+    max_suffix = 108
+    for (email_id,) in rows:
+        try:
+            suffix = int(str(email_id).rsplit("-", 1)[1])
+        except (IndexError, ValueError):
+            continue
+        max_suffix = max(max_suffix, suffix)
+    return f"EML-{max_suffix + 1}"
+
+
 @router.get("")
-def list_emails(db: Session = Depends(get_db)):
-    emails = db.query(Email).order_by(Email.created_at.desc()).all()
+def list_emails(
+    db: Session = Depends(get_db),
+    limit: int | None = Query(default=None, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+):
+    query = db.query(Email).order_by(Email.created_at.desc())
+    if limit is not None:
+        query = query.offset(offset).limit(limit)
+    elif offset:
+        query = query.offset(offset)
+    emails = query.all()
     return [serialize_email(email) for email in emails]
 
 
 @router.post("")
 def create_email(payload: EmailCreate, db: Session = Depends(get_db)):
-    count = db.query(Email).count()
     analysis = analyze_email(
         payload.subject, payload.body, payload.senderName, payload.company
     )
     email = Email(
-        id=f"EML-{109 + count}",
+        id=_next_email_id(db),
         sender_name=payload.senderName,
         sender_email=payload.senderEmail,
         company=payload.company,

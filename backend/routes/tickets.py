@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -71,9 +71,36 @@ def serialize_ticket(ticket: Ticket) -> dict:
     }
 
 
+def _next_ticket_id(db: Session) -> str:
+    """Next TKT-<n> id from the maximum existing suffix (never reused,
+    even after deletions — unlike the old count-based scheme)."""
+    rows = (
+        db.query(Ticket.id)
+        .filter(Ticket.id.like("TKT-%"))
+        .all()
+    )
+    max_suffix = 2042
+    for (ticket_id,) in rows:
+        try:
+            suffix = int(str(ticket_id).rsplit("-", 1)[1])
+        except (IndexError, ValueError):
+            continue
+        max_suffix = max(max_suffix, suffix)
+    return f"TKT-{max_suffix + 1}"
+
+
 @router.get("")
-def list_tickets(db: Session = Depends(get_db)):
-    tickets = db.query(Ticket).order_by(Ticket.id.desc()).all()
+def list_tickets(
+    db: Session = Depends(get_db),
+    limit: int | None = Query(default=None, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+):
+    query = db.query(Ticket).order_by(Ticket.id.desc())
+    if limit is not None:
+        query = query.offset(offset).limit(limit)
+    elif offset:
+        query = query.offset(offset)
+    tickets = query.all()
     return [serialize_ticket(ticket) for ticket in tickets]
 
 
@@ -87,7 +114,6 @@ def create_ticket_from_email(email_id: str, db: Session = Depends(get_db)):
         if ticket:
             return serialize_ticket(ticket)
 
-    next_number = 2043 + db.query(Ticket).count()
     sla_minutes = _sla_minutes_for_priority(db, email.priority)
     sla_due = datetime.now(timezone.utc) + timedelta(minutes=sla_minutes)
     sla_label = (
@@ -97,7 +123,7 @@ def create_ticket_from_email(email_id: str, db: Session = Depends(get_db)):
     )
 
     ticket = Ticket(
-        id=f"TKT-{next_number}",
+        id=_next_ticket_id(db),
         email_id=email.id,
         title=email.subject,
         customer=email.company,

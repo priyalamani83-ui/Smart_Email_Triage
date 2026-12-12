@@ -88,6 +88,11 @@ web_modules/
 .cache
 .parcel-cache
 
+# Repo hygiene: stray copies/artifacts that must never be tracked
+.git-backup/
+Test-Path
+frontend/Smart_Email_Triage/
+
 # Next.js build output
 .next
 out

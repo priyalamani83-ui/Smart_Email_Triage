@@ -178,6 +178,13 @@ def _clear_login_failures(key: str) -> None:
         _login_failures.pop(key, None)
 
 
+def reset_login_rate_limits() -> None:
+    """Clear all recorded login failures (used by the test suite so the
+    in-memory limiter cannot leak state between tests)."""
+    with _login_lock:
+        _login_failures.clear()
+
+
 def _public_user(user: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": user["id"],

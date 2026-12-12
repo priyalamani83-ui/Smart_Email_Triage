@@ -1,0 +1,20 @@
+# Render Blueprint: one web service serving UI + API from a single origin.
+#   docker build -t smart-email-triage .   ==   docker run -p 8080:8080 ...
+# Set TRIAGE_JWT_SECRET in the Render dashboard (required in production),
+# and add a Postgres DATABASE_URL there for durable data.
+services:
+  - type: web
+    name: smart-email-triage
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: TRIAGE_JWT_SECRET
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+        optional: true
