@@ -5,8 +5,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Literal
 
+import secrets
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text, UniqueConstraint
 
 from .database import Base
 
@@ -78,6 +80,38 @@ class Ticket(Base):
     updated_at = Column(String, nullable=False, default="Just now")
     created_at = Column(DateTime, nullable=False, default=utcnow)
     resolved_at = Column(DateTime, nullable=True)
+
+
+def _new_session_id() -> str:
+    return secrets.token_urlsafe(32)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(String, primary_key=True, index=True)
+    email = Column(String, nullable=False, unique=True, index=True)
+    name = Column(String, nullable=False)
+    role = Column(String, nullable=False, default="Triage Analyst")
+    avatar = Column(String, nullable=False, default="TO")
+    is_admin = Column(Boolean, nullable=False, default=False)
+    password_hash = Column(String, nullable=False)
+    token_version = Column(Integer, nullable=False, default=1)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class RevokedToken(Base):
+    """JWT identifiers (jti) revoked on logout."""
+
+    __tablename__ = "revoked_tokens"
+    __table_args__ = (UniqueConstraint("jti", name="uq_revoked_tokens_jti"),)
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    jti = Column(String, nullable=False, unique=True, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
 
 
 class WorkspaceSettings(Base):

@@ -10,6 +10,7 @@ import logging
 import os
 import time
 from collections import deque
+from datetime import datetime, timezone
 from threading import Lock
 from typing import Any
 
@@ -24,6 +25,10 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..models import RevokedToken, User
 
 try:  # Optional convenience for local development; real hosts inject env vars.
     from dotenv import load_dotenv
@@ -64,36 +69,10 @@ AUTH_COOKIE_NAME = "triage_token"
 COOKIE_SAMESITE = os.getenv("TRIAGE_COOKIE_SAMESITE", "lax").strip().lower() or "lax"
 COOKIE_SECURE = IS_PRODUCTION or COOKIE_SAMESITE == "none"
 
-# Passwords are stored only as PBKDF2-SHA256 hashes (600k iterations).
-# Local development defaults (rotate / replace before any real deployment):
-#   admin@triageops.io -> "triage2026" (admin)
-#   demo@triageops.io  -> "demo1234"
-USERS = {
-    "admin@triageops.io": {
-        "id": "usr-1",
-        "name": "Priya Lamani",
-        "email": "admin@triageops.io",
-        "role": "Lead Triage Engineer",
-        "avatar": "PL",
-        "is_admin": True,
-        "password_hash": (
-            "pbkdf2_sha256$600000$0ktmHeu7hRsLFSpWLagO5A$"
-            "vwd0UHeFc-WxVrFVTUHAEzjLEl4-2QoTBTnGhGZMti8"
-        ),
-    },
-    "demo@triageops.io": {
-        "id": "usr-2",
-        "name": "Devika Rao",
-        "email": "demo@triageops.io",
-        "role": "Support Operations",
-        "avatar": "DR",
-        "is_admin": False,
-        "password_hash": (
-            "pbkdf2_sha256$600000$teULvs70q5CI5HH_SicHNQ$"
-            "ekDzcuS2wh9jol_hn7NHpk89MrUlTYk0zSeiGMEronE"
-        ),
-    },
-}
+# Users are stored in the database (see backend.models.User). Passwords are
+# only ever stored as PBKDF2-SHA256 hashes. Local development seeding is
+# performed by backend.services.seed_users.seed_development_users(), and is
+# disabled in production unless TRIAGE_SEED_DEMO_USERS=true is explicitly set.
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -185,21 +164,26 @@ def reset_login_rate_limits() -> None:
         _login_failures.clear()
 
 
-def _public_user(user: dict[str, Any]) -> dict[str, Any]:
+def _public_user(user: User) -> dict[str, Any]:
     return {
-        "id": user["id"],
-        "name": user["name"],
-        "email": user["email"],
-        "role": user["role"],
-        "avatar": user["avatar"],
-        "isAdmin": bool(user.get("is_admin", False)),
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": user.role,
+        "avatar": user.avatar,
+        "isAdmin": bool(user.is_admin),
     }
 
 
 def create_jwt(payload: dict[str, Any]) -> str:
     header = {"alg": "HS256", "typ": "JWT"}
     now = int(time.time())
-    claims = {**payload, "iat": now, "exp": now + JWT_TTL_SECONDS}
+    claims = {
+        **payload,
+        "jti": payload.get("jti") or os.urandom(16).hex(),
+        "iat": now,
+        "exp": now + JWT_TTL_SECONDS,
+    }
     header_b64 = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
     claims_b64 = _b64url_encode(json.dumps(claims, separators=(",", ":")).encode("utf-8"))
     signing_input = f"{header_b64}.{claims_b64}".encode("ascii")
@@ -237,24 +221,10 @@ def decode_jwt(token: str) -> dict[str, Any]:
     return claims
 
 
-def _user_from_claims(claims: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "id": claims.get("sub", "usr-1"),
-        "name": claims.get("name", "Triage Operator"),
-        "email": claims.get("email", "admin@triageops.io"),
-        "role": claims.get("role", "Operator"),
-        "avatar": claims.get("avatar", "TO"),
-        "isAdmin": bool(claims.get("is_admin", False)),
-    }
-
-
-def get_current_user(
-    authorization: str | None = Header(default=None),
-    triage_token: str | None = Cookie(default=None),
-) -> dict[str, Any]:
-    """Resolve the caller from an ``Authorization: Bearer`` header or the
-    httpOnly ``triage_token`` cookie (the cookie is what EventSource uses,
-    since it cannot set custom headers)."""
+def _extract_token(
+    authorization: str | None,
+    triage_token: str | None,
+) -> str:
     token = triage_token or ""
     if authorization and authorization.startswith("Bearer "):
         token = authorization.removeprefix("Bearer ").strip()
@@ -263,7 +233,57 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing bearer token",
         )
-    return _user_from_claims(decode_jwt(token))
+    return token
+
+
+def _get_active_user(db: Session, claims: dict[str, Any]) -> User:
+    user_id = claims.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
+        )
+
+    jti = claims.get("jti")
+    if jti:
+        revoked = (
+            db.query(RevokedToken.id)
+            .filter(RevokedToken.jti == jti)
+            .first()
+        )
+        if revoked:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token has been revoked",
+            )
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User no longer exists",
+        )
+    if int(claims.get("tv", 1)) != int(user.token_version):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been revoked",
+        )
+    return user
+
+
+def get_current_user(
+    authorization: str | None = Header(default=None),
+    triage_token: str | None = Cookie(default=None),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Resolve the caller from an ``Authorization: Bearer`` header or the
+    httpOnly ``triage_token`` cookie (the cookie is what EventSource uses,
+    since it cannot set custom headers). The database user record is the
+    source of truth, so deleted/disabled accounts and revoked token
+    versions stop working immediately despite an otherwise-valid JWT."""
+    token = _extract_token(authorization, triage_token)
+    user = _get_active_user(db, decode_jwt(token))
+    return _public_user(user)
 
 
 def get_current_admin_user(
@@ -283,14 +303,19 @@ class LoginRequest(BaseModel):
 
 
 @router.post("/login")
-def login(payload: LoginRequest, request: Request, response: Response):
+def login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
     email = payload.email.strip().lower()
     client_ip = request.client.host if request.client else "unknown"
     rate_key = _rate_limit_key(email, client_ip)
     _check_login_rate_limit(rate_key)
 
-    user = USERS.get(email)
-    stored_hash = user["password_hash"] if user else _DUMMY_PASSWORD_HASH
+    user = db.query(User).filter(User.email == email).first()
+    stored_hash = user.password_hash if user else _DUMMY_PASSWORD_HASH
     password_ok = verify_password(payload.password, stored_hash)
     if user is None or not password_ok:
         _record_login_failure(rate_key)
@@ -302,12 +327,13 @@ def login(payload: LoginRequest, request: Request, response: Response):
     _clear_login_failures(rate_key)
     token = create_jwt(
         {
-            "sub": user["id"],
-            "email": user["email"],
-            "name": user["name"],
-            "role": user["role"],
-            "avatar": user["avatar"],
-            "is_admin": bool(user.get("is_admin", False)),
+            "sub": user.id,
+            "email": user.email,
+            "name": user.name,
+            "role": user.role,
+            "avatar": user.avatar,
+            "is_admin": bool(user.is_admin),
+            "tv": int(user.token_version),
         }
     )
     response.set_cookie(
@@ -319,15 +345,42 @@ def login(payload: LoginRequest, request: Request, response: Response):
         samesite=COOKIE_SAMESITE,
         path="/",
     )
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "user": _public_user(user),
-    }
+    # Deliberately do not return the JWT in the JSON body anymore: the
+    # httpOnly cookie is the browser session, and copying the token into
+    # JavaScript-readable storage would defeat that protection.
+    return {"user": _public_user(user)}
 
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(
+    response: Response,
+    authorization: str | None = Header(default=None),
+    triage_token: str | None = Cookie(default=None),
+    db: Session = Depends(get_db),
+):
+    try:
+        claims = decode_jwt(_extract_token(authorization, triage_token))
+        user = _get_active_user(db, claims)
+        jti = claims.get("jti")
+        if jti:
+            expires_at = claims.get("exp")
+            db.add(
+                RevokedToken(
+                    jti=jti,
+                    user_id=user.id,
+                    expires_at=(
+                        # Stored naive-UTC to match the rest of the schema.
+                        datetime.fromtimestamp(expires_at, tz=timezone.utc).replace(tzinfo=None)
+                        if expires_at
+                        else user.created_at
+                    ),
+                )
+            )
+            db.commit()
+    except HTTPException:
+        # Logout must remain idempotent even with an expired/missing token;
+        # the cookie below is cleared regardless.
+        db.rollback()
     response.delete_cookie(
         AUTH_COOKIE_NAME,
         path="/",

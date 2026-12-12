@@ -15,6 +15,10 @@ services:
         value: production
       - key: TRIAGE_JWT_SECRET
         sync: false
+      # Known demo accounts/sample data are not seeded in production unless
+      # this is explicitly set to true for a temporary demo deployment.
+      - key: TRIAGE_SEED_DEMO_USERS
+        value: "false"
       - key: DATABASE_URL
         sync: false
         optional: true

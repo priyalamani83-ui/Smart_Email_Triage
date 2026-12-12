@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from backend.database import Base, get_db
 from backend.main import app, seed_database
 from backend.routes.auth import reset_login_rate_limits
+from backend.services.seed_users import seed_development_users
 
 engine = create_engine(
     "sqlite://",
@@ -41,6 +42,7 @@ def client():
     Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()
     try:
+        seed_development_users(db, force=True)
         seed_database(db)
     finally:
         db.close()

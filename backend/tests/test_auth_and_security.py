@@ -56,13 +56,24 @@ def test_admin_login_sets_httponly_cookie_and_me_works(client):
     assert me.json()["user"]["email"] == "admin@triageops.io"
 
 
+def test_login_does_not_return_jwt_in_json_body(client):
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "demo@triageops.io", "password": "demo1234"},
+    )
+    assert login.status_code == 200
+    assert "access_token" not in login.json()
+    assert "eyJ" not in login.text
+
+
 def test_bearer_token_still_accepted(client):
     login = client.post(
         "/api/auth/login",
         json={"email": "demo@triageops.io", "password": "demo1234"},
     )
     assert login.status_code == 200
-    token = login.json()["access_token"]
+    set_cookie = login.headers.get("set-cookie", "")
+    token = set_cookie.split("triage_token=", 1)[1].split(";", 1)[0]
     response = client.get(
         "/api/emails", headers={"Authorization": f"Bearer {token}"}
     )
@@ -104,6 +115,48 @@ def test_login_rate_limit_after_five_failures(client):
 def test_logout_clears_session_cookie(admin_client):
     assert admin_client.post("/api/auth/logout").status_code == 200
     assert admin_client.get("/api/auth/me").status_code == 401
+
+
+def test_logout_revokes_bearer_token_server_side(client):
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "demo@triageops.io", "password": "demo1234"},
+    )
+    assert login.status_code == 200
+    set_cookie = login.headers.get("set-cookie", "")
+    token = set_cookie.split("triage_token=", 1)[1].split(";", 1)[0]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    assert client.get("/api/emails", headers=headers).status_code == 200
+    assert client.post("/api/auth/logout", headers=headers).status_code == 200
+    assert client.get("/api/emails", headers=headers).status_code == 401
+
+
+def test_security_headers_present(client):
+    response = client.get("/")
+    assert response.headers.get("x-content-type-options") == "nosniff"
+    assert response.headers.get("x-frame-options") == "DENY"
+    assert "default-src 'self'" in response.headers.get("content-security-policy", "")
+    assert response.headers.get("referrer-policy") == "same-origin"
+
+
+def test_cross_site_cookie_mutation_is_rejected(admin_client):
+    response = admin_client.post(
+        "/api/emails/EML-104/snooze",
+        json={"minutes": 60},
+        headers={
+            "Origin": "https://evil.example.com",
+            "Sec-Fetch-Site": "cross-site",
+        },
+    )
+    assert response.status_code == 403
+
+
+def test_spa_path_traversal_cannot_escape_frontend(client):
+    response = client.get("/..%2f..%2fbackend%2fmain.py")
+    assert response.status_code == 200
+    assert 'id="root"' in response.text
+    assert "def build_sample_emails" not in response.text
 
 
 def test_single_link_spa_serving(client):

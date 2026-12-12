@@ -17,12 +17,13 @@ from sqlalchemy.orm import Session
 
 from .database import Base, SessionLocal, engine, get_db
 from .events import broadcaster
-from .models import Email, Ticket, WorkspaceSettings
-from .routes.auth import get_current_admin_user, get_current_user
+from .models import Email, RevokedToken, Ticket, WorkspaceSettings
+from .routes.auth import IS_PRODUCTION, get_current_admin_user, get_current_user
 from .routes.auth import router as auth_router
 from .routes.emails import router as emails_router
 from .routes.settings import DEFAULT_SLA_TARGETS, router as settings_router
 from .routes.tickets import router as tickets_router
+from .services.seed_users import seed_development_users
 
 
 def _iso_offset(minutes: int) -> str:
@@ -390,11 +391,24 @@ def ensure_sqlite_columns() -> None:
                     )
 
 
+def _seed_demo_content_enabled() -> bool:
+    explicitly_enabled = os.getenv("TRIAGE_SEED_DEMO_USERS", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    return explicitly_enabled or not IS_PRODUCTION
+
+
 def seed_database(db: Session) -> None:
-    if db.query(Email).count() == 0:
-        db.add_all(Email(**email) for email in build_sample_emails())
-    if db.query(Ticket).count() == 0:
-        db.add_all(Ticket(**ticket) for ticket in build_sample_tickets())
+    # Fake customer data is development/demo content only. It must not be
+    # silently inserted into a production workspace.
+    if _seed_demo_content_enabled():
+        if db.query(Email).count() == 0:
+            db.add_all(Email(**email) for email in build_sample_emails())
+        if db.query(Ticket).count() == 0:
+            db.add_all(Ticket(**ticket) for ticket in build_sample_tickets())
     if db.query(WorkspaceSettings).count() == 0:
         import json
 
@@ -410,6 +424,15 @@ def seed_database(db: Session) -> None:
     db.commit()
 
 
+def cleanup_revoked_tokens(db: Session) -> None:
+    """Remove revocation rows whose JWTs have already expired."""
+    now_naive = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.query(RevokedToken).filter(RevokedToken.expires_at <= now_naive).delete(
+        synchronize_session=False
+    )
+    db.commit()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
@@ -419,7 +442,9 @@ async def lifespan(_: FastAPI):
         ensure_sqlite_columns()
     db = SessionLocal()
     try:
+        seed_development_users(db)
         seed_database(db)
+        cleanup_revoked_tokens(db)
     finally:
         db.close()
     yield
@@ -431,6 +456,121 @@ app = FastAPI(
 )
 
 logger = logging.getLogger("triage.main")
+
+_MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _origin_is_allowed(origin: str, allowed_origins: list[str]) -> bool:
+    if origin in allowed_origins or "*" in allowed_origins:
+        return True
+    # The built frontend and API share an origin in single-link mode, so a
+    # same-host Origin is always valid even without explicit CORS config.
+    allowed_hosts = {
+        origin_value.split("://", 1)[-1]
+        for origin_value in allowed_origins
+        if "://" in origin_value
+    }
+    request_host = origin.split("://", 1)[-1]
+    return request_host in allowed_hosts
+
+
+class SecurityHeadersMiddleware:
+    """Pure ASGI middleware: security headers + same-site CSRF guard.
+
+    Cookie-authenticated mutating requests must either:
+    * carry an Authorization header (non-browser/API clients), or
+    * send an Origin header belonging to an allowlisted origin, or
+    * send no Origin header at all (non-browser clients).
+
+    This blocks classic cross-site form/fetch CSRF while preserving the
+    single-origin app and legitimate cross-origin deployments configured via
+    CORS_ORIGINS. ``Sec-Fetch-Site: cross-site`` is also rejected for
+    cookie-authenticated mutations.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = {
+            key.decode("latin-1").lower(): value.decode("latin-1")
+            for key, value in scope.get("headers", [])
+        }
+        method = scope.get("method", "GET").upper()
+        path = scope.get("path", "")
+
+        if method in _MUTATING_METHODS and path.startswith("/api/") and path != "/api/auth/login":
+            fetch_site = headers.get("sec-fetch-site", "").lower()
+            has_authorization = bool(headers.get("authorization"))
+            has_cookie = "triage_token=" in headers.get("cookie", "")
+            origin = headers.get("origin", "").rstrip("/")
+
+            if has_cookie and not has_authorization and fetch_site == "cross-site":
+                response = JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-site request rejected"},
+                )
+                await response(scope, receive, send)
+                return
+
+            if (
+                has_cookie
+                and not has_authorization
+                and origin
+                and not _origin_is_allowed(origin, CORS_ORIGINS)
+            ):
+                response = JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-origin request rejected"},
+                )
+                await response(scope, receive, send)
+                return
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                response_headers = list(message.get("headers", []))
+                existing = {
+                    key.decode("latin-1").lower() for key, _ in response_headers
+                }
+
+                def set_header(name: str, value: str) -> None:
+                    if name.lower() not in existing:
+                        response_headers.append(
+                            (name.encode("latin-1"), value.encode("latin-1"))
+                        )
+
+                set_header("X-Content-Type-Options", "nosniff")
+                set_header("X-Frame-Options", "DENY")
+                set_header("Referrer-Policy", "same-origin")
+                set_header(
+                    "Content-Security-Policy",
+                    "default-src 'self'; "
+                    "script-src 'self'; "
+                    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                    "font-src 'self' https://fonts.gstatic.com data:; "
+                    "img-src 'self' data: blob:; "
+                    "connect-src 'self'; "
+                    "frame-ancestors 'none'; "
+                    "base-uri 'self'; "
+                    "form-action 'self'",
+                )
+                set_header(
+                    "Permissions-Policy",
+                    "camera=(), microphone=(), geolocation=(), payment=()",
+                )
+                if IS_PRODUCTION:
+                    set_header(
+                        "Strict-Transport-Security",
+                        "max-age=31536000; includeSubDomains",
+                    )
+                message = {**message, "headers": response_headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
 
 # Comma-separated allowlist via CORS_ORIGINS, e.g.
 # "http://localhost:5173,https://your-frontend.example.com".
@@ -448,6 +588,8 @@ else:
         CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
     else:
         CORS_ORIGINS = ["*"]
+
+app.add_middleware(SecurityHeadersMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -469,7 +611,10 @@ def health_check(db: Session = Depends(get_db)):
         db.execute(text("SELECT 1"))
     except Exception:
         logger.exception("Database health check failed")
-        return {"status": "error", "message": "Database unavailable"}
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "message": "Database unavailable"},
+        )
     return {"status": "ok", "message": "Smart Email Triage API is ready"}
 
 
@@ -613,9 +758,13 @@ if os.path.isfile(FRONTEND_INDEX):
             return JSONResponse(
                 status_code=404, content={"detail": "Not Found"}
             )
-        candidate = os.path.join(FRONTEND_DIST, full_path)
-        if full_path and os.path.isfile(candidate):
-            return FileResponse(candidate)
+        # Resolve and verify containment so encoded/decoded ../ segments can
+        # never escape the built frontend directory.
+        frontend_root = os.path.realpath(FRONTEND_DIST)
+        candidate = os.path.realpath(os.path.join(frontend_root, full_path))
+        if full_path and candidate.startswith(frontend_root + os.sep):
+            if os.path.isfile(candidate):
+                return FileResponse(candidate)
         return FileResponse(FRONTEND_INDEX)
 
 else:
