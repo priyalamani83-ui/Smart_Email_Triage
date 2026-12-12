@@ -84,6 +84,7 @@ export default function DashboardCharts({ emails = [], tickets = [] }) {
                 strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#emailGrad)"
+                isAnimationActive={false}
               />
               <Area
                 type="monotone"
@@ -93,6 +94,7 @@ export default function DashboardCharts({ emails = [], tickets = [] }) {
                 strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#resolvedGrad)"
+                isAnimationActive={false}
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -135,7 +137,13 @@ export default function DashboardCharts({ emails = [], tickets = [] }) {
                 tickLine={false}
               />
               <Tooltip contentStyle={tooltipStyle} />
-              <Bar dataKey="count" name="Emails" fill="#0d9488" radius={[0, 6, 6, 0]} />
+              <Bar
+                dataKey="count"
+                name="Emails"
+                fill="#0d9488"
+                radius={[0, 6, 6, 0]}
+                isAnimationActive={false}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -160,6 +168,7 @@ export default function DashboardCharts({ emails = [], tickets = [] }) {
                 innerRadius={52}
                 outerRadius={78}
                 paddingAngle={3}
+                isAnimationActive={false}
               >
                 {priorityData.map((entry) => (
                   <Cell key={entry.name} fill={entry.color} />

@@ -91,9 +91,11 @@ export default function StatsCards({
               {card.value}
             </div>
 
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>{card.footerLeft}</span>
-              <span className={`font-semibold group-hover:underline ${card.accentTone}`}>
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span className="truncate">{card.footerLeft}</span>
+              <span
+                className={`shrink-0 whitespace-nowrap font-semibold group-hover:underline ${card.accentTone}`}
+              >
                 {card.footerRight} →
               </span>
             </div>

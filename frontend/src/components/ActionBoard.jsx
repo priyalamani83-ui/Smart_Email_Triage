@@ -281,8 +281,8 @@ export default function ActionBoard({
                               : "border-slate-200 dark:border-slate-800"
                           } ${isDragging ? "opacity-50" : "opacity-100"}`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-teal-700 dark:text-teal-400">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-xs font-bold text-teal-700 dark:text-teal-400">
                               <GripVertical
                                 className="h-3.5 w-3.5 cursor-grab text-slate-400"
                                 aria-hidden="true"
