@@ -10,7 +10,8 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -462,7 +463,7 @@ app.include_router(tickets_router)
 app.include_router(settings_router)
 
 
-@app.get("/")
+@app.get("/api/health")
 def health_check(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
@@ -572,3 +573,55 @@ def reset_demo(_user: dict = Depends(get_current_admin_user)):
         return {"status": "ok", "message": "Demo data reset"}
     finally:
         db.close()
+
+
+# ---------------------------------------------------------------------------
+# Single-origin mode: serve the built React frontend from this same process,
+# so the whole app runs from one link (e.g. http://127.0.0.1:8000).
+# The frontend must be built first:  npm run build   (outputs frontend/dist)
+# Override the location with FRONTEND_DIST=/path/to/dist if needed.
+# ---------------------------------------------------------------------------
+
+
+def _resolve_frontend_dist() -> str:
+    override = os.getenv("FRONTEND_DIST", "").strip()
+    if override:
+        return override
+    return os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "frontend",
+        "dist",
+    )
+
+
+FRONTEND_DIST = _resolve_frontend_dist()
+FRONTEND_INDEX = os.path.join(FRONTEND_DIST, "index.html")
+
+if os.path.isfile(FRONTEND_INDEX):
+    app.mount(
+        "/assets",
+        StaticFiles(directory=os.path.join(FRONTEND_DIST, "assets")),
+        name="frontend-assets",
+    )
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_frontend(full_path: str):
+        """SPA fallback: real files win; everything else gets index.html so
+        React Router deep links (/inbox, /board, /settings) work on refresh.
+        Unknown /api paths stay JSON 404s instead of returning HTML."""
+        if full_path == "api" or full_path.startswith("api/"):
+            return JSONResponse(
+                status_code=404, content={"detail": "Not Found"}
+            )
+        candidate = os.path.join(FRONTEND_DIST, full_path)
+        if full_path and os.path.isfile(candidate):
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_INDEX)
+
+else:
+    logger.warning(
+        "Frontend build not found at %s — API-only mode. "
+        "Run `npm run build` so this server can also serve the UI "
+        "from a single link.",
+        FRONTEND_DIST,
+    )

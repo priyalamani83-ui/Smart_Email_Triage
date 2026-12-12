@@ -1,0 +1,16 @@
+# Keep the Docker build context lean and reproducible.
+.git
+.git-backup
+frontend/Smart_Email_Triage
+frontend/node_modules
+frontend/dist
+backend/__pycache__
+**/__pycache__
+*.db
+*.sqlite3
+.venv
+venv
+.env
+backend/.env
+_smoke_test.py
+_smoke_out.txt

@@ -81,6 +81,31 @@ Smart_Email_Triage/
 
 ## Local Development
 
+### One Link (Recommended)
+
+Builds the frontend if needed, then serves the UI **and** API from a single
+FastAPI process — one link for everything:
+
+```powershell
+py app.py            # or simply double-click run.bat
+```
+
+Open **http://127.0.0.1:8000** (signs in with the seeded admin account below,
+or use **Try Demo Mode**). Useful flags: `--port 8080`, `--rebuild`,
+`--host 0.0.0.0`.
+
+Docker (single container, same one-link behaviour):
+
+```powershell
+docker build -t smart-email-triage .
+docker run --rm -p 8080:8080 -e TRIAGE_JWT_SECRET=<long-random-secret> smart-email-triage
+# -> http://localhost:8080
+```
+
+### Split Development (Hot Reload)
+
+Useful when actively editing code — Vite dev server + API with auto-reload:
+
 ### 1. Start the FastAPI Backend
 
 ```powershell
