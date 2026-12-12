@@ -1,0 +1,69 @@
+import { useOutletContext, useSearchParams } from "react-router-dom";
+import { AlertTriangle, RefreshCw } from "lucide-react";
+import EmailInbox from "../components/EmailInbox";
+import { ListSkeleton } from "../components/Skeletons";
+import { useAuth } from "../context/AuthContext";
+
+export default function InboxPage() {
+  const [searchParams] = useSearchParams();
+  const initialPriority = searchParams.get("priority") || "All";
+  const { enterDemoMode } = useAuth();
+  const {
+    emails,
+    searchQuery,
+    isLoading,
+    error,
+    refetchAll,
+    onInspectEmail,
+    onCreateTicket,
+  } = useOutletContext();
+
+  if (isLoading) {
+    return <ListSkeleton rows={6} />;
+  }
+
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="rounded-2xl border border-rose-200 bg-white p-8 text-center dark:border-rose-900/60 dark:bg-slate-900"
+      >
+        <AlertTriangle className="mx-auto h-8 w-8 text-rose-600" aria-hidden="true" />
+        <h2 className="mt-3 text-base font-bold text-slate-900 dark:text-white">
+          Failed to fetch customer inbox
+        </h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          {error.message}
+        </p>
+        <div className="mt-5 flex justify-center gap-3">
+          <button
+            type="button"
+            onClick={refetchAll}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={enterDemoMode}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+          >
+            Switch to Demo Mode
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <EmailInbox
+      key={initialPriority}
+      emails={emails}
+      searchQuery={searchQuery}
+      initialPriority={initialPriority}
+      onInspectEmail={onInspectEmail}
+      onCreateTicket={onCreateTicket}
+    />
+  );
+}

@@ -16,7 +16,10 @@ export function useEventStream(onInspectEmail) {
 
   const seenCriticalRef = useRef(new Set());
   const inspectRef = useRef(onInspectEmail);
-  inspectRef.current = onInspectEmail;
+
+  useEffect(() => {
+    inspectRef.current = onInspectEmail;
+  }, [onInspectEmail]);
 
   useEffect(() => {
     if (!isAuthenticated) {
