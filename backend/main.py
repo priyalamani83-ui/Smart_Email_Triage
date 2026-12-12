@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
@@ -15,6 +17,7 @@ from sqlalchemy.orm import Session
 from .database import Base, SessionLocal, engine, get_db
 from .events import broadcaster
 from .models import Email, Ticket, WorkspaceSettings
+from .routes.auth import get_current_admin_user, get_current_user
 from .routes.auth import router as auth_router
 from .routes.emails import router as emails_router
 from .routes.settings import DEFAULT_SLA_TARGETS, router as settings_router
@@ -409,7 +412,10 @@ def seed_database(db: Session) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
-    ensure_sqlite_columns()
+    # PRAGMA-based column patching is SQLite-only; Postgres schemas are
+    # created fresh by create_all above.
+    if engine.dialect.name == "sqlite":
+        ensure_sqlite_columns()
     db = SessionLocal()
     try:
         seed_database(db)
@@ -423,12 +429,31 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+logger = logging.getLogger("triage.main")
+
+# Comma-separated allowlist via CORS_ORIGINS, e.g.
+# "http://localhost:5173,https://your-frontend.example.com".
+# Wildcard "*" is only honoured outside production; in production the
+# fallback is localhost-only so the API is not silently world-readable.
+_cors_env = os.getenv("CORS_ORIGINS", "").strip()
+if _cors_env:
+    CORS_ORIGINS = [origin.strip() for origin in _cors_env.split(",") if origin.strip()]
+else:
+    _runtime_environment = os.getenv("ENVIRONMENT", "development").strip().lower()
+    _is_production_host = bool(
+        os.getenv("RENDER") or os.getenv("RAILWAY_ENVIRONMENT") or os.getenv("FLY_APP_NAME")
+    )
+    if _runtime_environment in {"production", "prod"} or _is_production_host:
+        CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    else:
+        CORS_ORIGINS = ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(auth_router)
@@ -438,12 +463,20 @@ app.include_router(settings_router)
 
 
 @app.get("/")
-def health_check():
+def health_check(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        logger.exception("Database health check failed")
+        return {"status": "error", "message": "Database unavailable"}
     return {"status": "ok", "message": "Smart Email Triage API is ready"}
 
 
 @app.get("/api/metrics")
-def get_metrics(db: Session = Depends(get_db)):
+def get_metrics(
+    db: Session = Depends(get_db),
+    _user: dict = Depends(get_current_user),
+):
     emails = db.query(Email).all()
     tickets = db.query(Ticket).all()
 
@@ -492,7 +525,10 @@ def get_metrics(db: Session = Depends(get_db)):
 
 
 @app.get("/api/events")
-async def stream_events(request: Request):
+async def stream_events(
+    request: Request,
+    _user: dict = Depends(get_current_user),
+):
     subscriber = broadcaster.subscribe()
     _, queue = subscriber
 
@@ -525,7 +561,7 @@ async def stream_events(request: Request):
 
 
 @app.post("/api/reset")
-def reset_demo():
+def reset_demo(_user: dict = Depends(get_current_admin_user)):
     db = SessionLocal()
     try:
         db.query(Email).delete()

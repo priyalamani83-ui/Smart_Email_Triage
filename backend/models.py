@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
 
 from .database import Base
@@ -117,12 +117,27 @@ class EmailResponse(BaseModel):
 
 
 class EmailCreate(BaseModel):
-    senderName: str
-    senderEmail: str
-    company: str
-    subject: str
-    body: str
-    preview: str | None = None
+    senderName: str = Field(min_length=1, max_length=200)
+    senderEmail: str = Field(min_length=3, max_length=254)
+    company: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=500)
+    body: str = Field(min_length=1, max_length=100_000)
+    preview: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("senderEmail", mode="after")
+    @classmethod
+    def validate_sender_email(cls, value: str) -> str:
+        cleaned = value.strip()
+        if "@" not in cleaned or any(ch.isspace() for ch in cleaned):
+            raise ValueError("senderEmail must be a valid email address")
+        return cleaned
+
+    @field_validator(
+        "senderName", "company", "subject", "body", mode="after"
+    )
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        return value.strip()
 
 
 class EmailUpdate(BaseModel):
@@ -142,12 +157,12 @@ class EmailFeedback(BaseModel):
 
 
 class EmailReplyRequest(BaseModel):
-    replyDraft: str
+    replyDraft: str = Field(min_length=1, max_length=100_000)
     send: bool = False
 
 
 class EmailSnoozeRequest(BaseModel):
-    minutes: int = 60
+    minutes: int = Field(default=60, ge=1, le=43_200)
 
 
 class TicketResponse(BaseModel):
@@ -172,5 +187,5 @@ class TicketResponse(BaseModel):
 
 class TicketUpdate(BaseModel):
     status: TicketStatus | None = None
-    assignee: str | None = None
-    snoozedUntil: str | None = None
+    assignee: str | None = Field(default=None, max_length=200)
+    snoozedUntil: str | None = Field(default=None, max_length=64)

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..events import broadcaster
+from .auth import get_current_user
 from ..models import (
     Email,
     EmailCreate,
@@ -17,7 +18,9 @@ from ..models import (
 )
 from ..services import analyze_email
 
-router = APIRouter(prefix="/api/emails", tags=["emails"])
+router = APIRouter(
+    prefix="/api/emails", tags=["emails"], dependencies=[Depends(get_current_user)]
+)
 
 
 def serialize_email(email: Email) -> dict:

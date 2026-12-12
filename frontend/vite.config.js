@@ -32,5 +32,8 @@ export default defineConfig({
     globals: true,
     setupFiles: "./src/test/setup.js",
     css: true,
+    // Scope to this app's own tests; a stale nested copy of the repo under
+    // frontend/Smart_Email_Triage would otherwise double-run (and hang) Vitest.
+    include: ["src/test/**/*.test.{js,jsx}"],
   },
 });

@@ -9,8 +9,13 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..events import broadcaster
 from ..models import Email, Ticket, TicketUpdate, WorkspaceSettings
+from .auth import get_current_user
 
-router = APIRouter(prefix="/api/tickets", tags=["tickets"])
+router = APIRouter(
+    prefix="/api/tickets",
+    tags=["tickets"],
+    dependencies=[Depends(get_current_user)],
+)
 
 STATUS_ALIASES = {
     "New": "Pending",

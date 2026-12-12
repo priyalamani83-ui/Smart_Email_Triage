@@ -4,14 +4,19 @@ from __future__ import annotations
 
 import json
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..events import broadcaster
 from ..models import WorkspaceSettings
+from .auth import get_current_user
 
-router = APIRouter(prefix="/api/settings", tags=["settings"])
+router = APIRouter(
+    prefix="/api/settings",
+    tags=["settings"],
+    dependencies=[Depends(get_current_user)],
+)
 
 DEFAULT_SLA_TARGETS = {
     "Critical": 30,
@@ -22,10 +27,10 @@ DEFAULT_SLA_TARGETS = {
 
 
 class SlaTargets(BaseModel):
-    Critical: int = 30
-    High: int = 120
-    Medium: int = 240
-    Low: int = 480
+    Critical: int = Field(default=30, ge=1, le=10_080)
+    High: int = Field(default=120, ge=1, le=10_080)
+    Medium: int = Field(default=240, ge=1, le=10_080)
+    Low: int = Field(default=480, ge=1, le=10_080)
 
 
 class SettingsUpdate(BaseModel):

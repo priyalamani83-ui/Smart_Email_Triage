@@ -90,9 +90,18 @@ npm run backend
 
 Backend runs at `http://127.0.0.1:8000` (Swagger docs at `http://127.0.0.1:8000/docs`).
 
-Default JWT login credentials for local testing:
-- **Email:** `admin@triageops.io`
-- **Password:** `triage2026`
+Seeded local accounts (passwords are stored only as PBKDF2-SHA256 hashes;
+rotate or replace them before any real deployment):
+
+| Email | Password | Role |
+| --- | --- | --- |
+| `admin@triageops.io` | `triage2026` | Admin (can reset workspace data) |
+| `demo@triageops.io` | `demo1234` | Analyst |
+
+Sign-in sets an `httpOnly` JWT cookie (`triage_token`). All data endpoints,
+`/api/metrics`, and the `/api/events` SSE stream now require authentication;
+`POST /api/reset` additionally requires an admin. Five failed sign-ins for the
+same email + IP within 15 minutes return `429`.
 
 ### 2. Start the React Frontend
 
@@ -119,11 +128,22 @@ Both [`vercel.json`](vercel.json) and [`netlify.toml`](netlify.toml) are include
 
 ### Environment Variables
 
-Set the following environment variable in Vercel or Netlify when deploying the frontend against a hosted FastAPI backend:
+Frontend (Vercel/Netlify) — set `VITE_API_URL` when deploying against a hosted FastAPI backend:
 
 | Variable | Example Value | Description |
 | --- | --- | --- |
-| `VITE_API_URL` | `https://your-fastapi-host.onrender.com/api` | Base URL for all frontend API and SSE requests (defaults to `/api` for Vite proxy). |
+| `VITE_API_URL` | `https://your-fastapi-host.onrender.com/api` | Base URL for all frontend API and SSE requests (defaults to `/api` for Vite proxy). `VITE_*` values are public — never put secrets here. |
+
+Backend (Render/Railway/Fly or your host's env settings; locally copy
+`backend\.env.example` to `backend\.env`):
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `TRIAGE_JWT_SECRET` | Yes in production (≥32 random chars) | JWT signing secret. The app refuses to start in production without it. |
+| `ENVIRONMENT` | No (`development`) | Set to `production` on hosted deploys. |
+| `DATABASE_URL` | No (SQLite default) | Postgres URL in production, e.g. `postgresql://…`. |
+| `CORS_ORIGINS` | Yes for split-domain deploys | Comma-separated exact frontend origin(s), e.g. `https://your-frontend.example.com`. |
+| `TRIAGE_COOKIE_SAMESITE` | No (`lax`) | Use `none` only when frontend/API are on different sites (requires HTTPS). |
 
 ---
 

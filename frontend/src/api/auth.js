@@ -7,4 +7,8 @@ export const authApi = {
       body: JSON.stringify(credentials),
     }),
   me: () => apiRequest("/auth/me"),
+  logout: () =>
+    apiRequest("/auth/logout", {
+      method: "POST",
+    }),
 };

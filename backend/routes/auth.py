@@ -1,4 +1,4 @@
-"""JWT authentication routes using stdlib HMAC-SHA256 tokens."""
+"""JWT authentication routes (HS256 tokens + PBKDF2-SHA256 password hashing)."""
 
 from __future__ import annotations
 
@@ -6,25 +6,80 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import time
+from collections import deque
+from threading import Lock
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel
+from fastapi import (
+    APIRouter,
+    Cookie,
+    Depends,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
+from pydantic import BaseModel, Field
+
+try:  # Optional convenience for local development; real hosts inject env vars.
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ImportError:  # pragma: no cover
+    pass
+
+logger = logging.getLogger("triage.auth")
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-JWT_SECRET = os.getenv("TRIAGE_JWT_SECRET", "smart-email-triage-dev-secret-2026")
-JWT_TTL_SECONDS = 60 * 60 * 24 * 7
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+IS_PRODUCTION = ENVIRONMENT in {"production", "prod"} or bool(
+    os.getenv("RENDER") or os.getenv("RAILWAY_ENVIRONMENT") or os.getenv("FLY_APP_NAME")
+)
 
-DEMO_USERS = {
+_DEV_JWT_SECRET = "smart-email-triage-dev-secret-2026"
+JWT_SECRET = os.getenv("TRIAGE_JWT_SECRET", "").strip()
+if IS_PRODUCTION and (len(JWT_SECRET) < 32 or JWT_SECRET == _DEV_JWT_SECRET):
+    raise RuntimeError(
+        "TRIAGE_JWT_SECRET must be set to a random secret of at least "
+        "32 characters in production."
+    )
+if not JWT_SECRET:
+    JWT_SECRET = _DEV_JWT_SECRET
+    logger.warning(
+        "TRIAGE_JWT_SECRET is not set; using the insecure development "
+        "fallback secret. Set TRIAGE_JWT_SECRET before deploying."
+    )
+
+JWT_TTL_SECONDS = 60 * 60 * 24 * 7
+AUTH_COOKIE_NAME = "triage_token"
+
+# "lax" (default) works same-site and via the Vite proxy. Set
+# TRIAGE_COOKIE_SAMESITE=none when the frontend/API are on different sites
+# (split-domain deploy); browsers then require Secure, enforced below.
+COOKIE_SAMESITE = os.getenv("TRIAGE_COOKIE_SAMESITE", "lax").strip().lower() or "lax"
+COOKIE_SECURE = IS_PRODUCTION or COOKIE_SAMESITE == "none"
+
+# Passwords are stored only as PBKDF2-SHA256 hashes (600k iterations).
+# Local development defaults (rotate / replace before any real deployment):
+#   admin@triageops.io -> "triage2026" (admin)
+#   demo@triageops.io  -> "demo1234"
+USERS = {
     "admin@triageops.io": {
         "id": "usr-1",
         "name": "Priya Lamani",
         "email": "admin@triageops.io",
         "role": "Lead Triage Engineer",
         "avatar": "PL",
+        "is_admin": True,
+        "password_hash": (
+            "pbkdf2_sha256$600000$0ktmHeu7hRsLFSpWLagO5A$"
+            "vwd0UHeFc-WxVrFVTUHAEzjLEl4-2QoTBTnGhGZMti8"
+        ),
     },
     "demo@triageops.io": {
         "id": "usr-2",
@@ -32,10 +87,13 @@ DEMO_USERS = {
         "email": "demo@triageops.io",
         "role": "Support Operations",
         "avatar": "DR",
+        "is_admin": False,
+        "password_hash": (
+            "pbkdf2_sha256$600000$teULvs70q5CI5HH_SicHNQ$"
+            "ekDzcuS2wh9jol_hn7NHpk89MrUlTYk0zSeiGMEronE"
+        ),
     },
 }
-
-VALID_PASSWORDS = {"triage2026", "demo1234", "admin123"}
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -45,6 +103,90 @@ def _b64url_encode(data: bytes) -> str:
 def _b64url_decode(data: str) -> bytes:
     padding = "=" * (-len(data) % 4)
     return base64.urlsafe_b64decode(data + padding)
+
+
+def hash_password(password: str) -> str:
+    salt = os.urandom(16)
+    derived = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt, 600_000
+    )
+    salt_b64 = _b64url_encode(salt)
+    derived_b64 = _b64url_encode(derived)
+    return f"pbkdf2_sha256$600000${salt_b64}${derived_b64}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        algorithm, iterations, salt_b64, derived_b64 = stored_hash.split("$", 3)
+        if algorithm != "pbkdf2_sha256":
+            return False
+        salt = _b64url_decode(salt_b64)
+        expected = _b64url_decode(derived_b64)
+        candidate = hashlib.pbkdf2_hmac(
+            "sha256", password.encode("utf-8"), salt, int(iterations)
+        )
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(candidate, expected)
+
+
+# Verified against when the account does not exist, so unknown emails take
+# roughly the same time as wrong passwords (blunts user-enumeration timing).
+_DUMMY_PASSWORD_HASH = hash_password("dummy-password-for-timing-parity")
+
+# ---------------------------------------------------------------------------
+# In-memory login rate limiting (per email + client IP). Single-process by
+# design; swap for Redis/shared storage when running multiple workers.
+# ---------------------------------------------------------------------------
+_LOGIN_WINDOW_SECONDS = 15 * 60
+_LOGIN_MAX_FAILURES = 5
+_login_failures: dict[str, deque[float]] = {}
+_login_lock = Lock()
+
+
+def _rate_limit_key(email: str, client_ip: str) -> str:
+    return f"{email}|{client_ip}"
+
+
+def _check_login_rate_limit(key: str) -> None:
+    now = time.time()
+    with _login_lock:
+        attempts = _login_failures.get(key)
+        if not attempts:
+            return
+        while attempts and now - attempts[0] > _LOGIN_WINDOW_SECONDS:
+            attempts.popleft()
+        if len(attempts) >= _LOGIN_MAX_FAILURES:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed sign-in attempts. Try again later.",
+                headers={"Retry-After": str(_LOGIN_WINDOW_SECONDS)},
+            )
+
+
+def _record_login_failure(key: str) -> None:
+    now = time.time()
+    with _login_lock:
+        attempts = _login_failures.setdefault(key, deque())
+        while attempts and now - attempts[0] > _LOGIN_WINDOW_SECONDS:
+            attempts.popleft()
+        attempts.append(now)
+
+
+def _clear_login_failures(key: str) -> None:
+    with _login_lock:
+        _login_failures.pop(key, None)
+
+
+def _public_user(user: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": user["id"],
+        "name": user["name"],
+        "email": user["email"],
+        "role": user["role"],
+        "avatar": user["avatar"],
+        "isAdmin": bool(user.get("is_admin", False)),
+    }
 
 
 def create_jwt(payload: dict[str, Any]) -> str:
@@ -75,7 +217,12 @@ def decode_jwt(token: str) -> dict[str, Any]:
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token signature"
         )
 
-    claims = json.loads(_b64url_decode(claims_b64))
+    try:
+        claims = json.loads(_b64url_decode(claims_b64))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Malformed token"
+        ) from exc
     if claims.get("exp", 0) < int(time.time()):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired"
@@ -83,47 +230,69 @@ def decode_jwt(token: str) -> dict[str, Any]:
     return claims
 
 
-def get_current_user(authorization: str | None = Header(default=None)) -> dict[str, Any]:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing bearer token",
-        )
-    token = authorization.removeprefix("Bearer ").strip()
-    claims = decode_jwt(token)
+def _user_from_claims(claims: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": claims.get("sub", "usr-1"),
         "name": claims.get("name", "Triage Operator"),
         "email": claims.get("email", "admin@triageops.io"),
         "role": claims.get("role", "Operator"),
         "avatar": claims.get("avatar", "TO"),
+        "isAdmin": bool(claims.get("is_admin", False)),
     }
 
 
+def get_current_user(
+    authorization: str | None = Header(default=None),
+    triage_token: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """Resolve the caller from an ``Authorization: Bearer`` header or the
+    httpOnly ``triage_token`` cookie (the cookie is what EventSource uses,
+    since it cannot set custom headers)."""
+    token = triage_token or ""
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing bearer token",
+        )
+    return _user_from_claims(decode_jwt(token))
+
+
+def get_current_admin_user(
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    if not user.get("isAdmin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required",
+        )
+    return user
+
+
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
 
 
 @router.post("/login")
-def login(payload: LoginRequest):
+def login(payload: LoginRequest, request: Request, response: Response):
     email = payload.email.strip().lower()
-    if not email or "@" not in email or payload.password not in VALID_PASSWORDS:
+    client_ip = request.client.host if request.client else "unknown"
+    rate_key = _rate_limit_key(email, client_ip)
+    _check_login_rate_limit(rate_key)
+
+    user = USERS.get(email)
+    stored_hash = user["password_hash"] if user else _DUMMY_PASSWORD_HASH
+    password_ok = verify_password(payload.password, stored_hash)
+    if user is None or not password_ok:
+        _record_login_failure(rate_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password. Try admin@triageops.io / triage2026.",
+            detail="Invalid email or password.",
         )
 
-    user = DEMO_USERS.get(
-        email,
-        {
-            "id": f"usr-{abs(hash(email)) % 1000}",
-            "name": email.split("@")[0].replace(".", " ").title(),
-            "email": email,
-            "role": "Triage Analyst",
-            "avatar": email[:2].upper(),
-        },
-    )
+    _clear_login_failures(rate_key)
     token = create_jwt(
         {
             "sub": user["id"],
@@ -131,13 +300,34 @@ def login(payload: LoginRequest):
             "name": user["name"],
             "role": user["role"],
             "avatar": user["avatar"],
+            "is_admin": bool(user.get("is_admin", False)),
         }
+    )
+    response.set_cookie(
+        key=AUTH_COOKIE_NAME,
+        value=token,
+        max_age=JWT_TTL_SECONDS,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        path="/",
     )
     return {
         "access_token": token,
         "token_type": "bearer",
-        "user": user,
+        "user": _public_user(user),
     }
+
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(
+        AUTH_COOKIE_NAME,
+        path="/",
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+    )
+    return {"status": "ok"}
 
 
 @router.get("/me")

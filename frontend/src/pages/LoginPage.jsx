@@ -11,8 +11,8 @@ export default function LoginPage() {
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || "/";
 
-  const [email, setEmail] = useState("admin@triageops.io");
-  const [password, setPassword] = useState("triage2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
   if (isAuthenticated) {
@@ -96,6 +96,7 @@ export default function LoginPage() {
                   type="email"
                   required
                   autoComplete="email"
+                  placeholder="you@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3 pl-9 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
@@ -121,13 +122,11 @@ export default function LoginPage() {
               </div>
             </label>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
-                <ShieldCheck className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
-                Backend JWT Credentials:
-              </span>{" "}
-              <code>admin@triageops.io</code> / <code>triage2026</code>
-            </div>
+            <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <ShieldCheck className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
+              Secured with JWT session cookies. Use your workspace account, or
+              explore the full UI in Demo Mode below.
+            </p>
 
             <button
               type="submit"

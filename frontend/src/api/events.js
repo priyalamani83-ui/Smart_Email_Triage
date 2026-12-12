@@ -20,7 +20,11 @@ export function subscribeToEventStream({ onEvent, onStatusChange }) {
   }
 
   onStatusChange?.("connecting");
-  const source = new EventSource(`${API_BASE_URL}/events`);
+  // EventSource cannot set Authorization headers; the backend accepts the
+  // httpOnly session cookie, so credentials must be included here.
+  const source = new EventSource(`${API_BASE_URL}/events`, {
+    withCredentials: true,
+  });
 
   source.onopen = () => {
     onStatusChange?.("live");

@@ -1,14 +1,23 @@
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
 
-export const AUTH_TOKEN_KEY = "triage_jwt_token";
 export const DEMO_MODE_KEY = "triage_demo_mode";
-
-export function getStoredToken() {
-  return localStorage.getItem(AUTH_TOKEN_KEY);
-}
+export const USER_STORAGE_KEYS = [
+  DEMO_MODE_KEY,
+  "triage_saved_filters",
+  "triage_demo_settings",
+  "triage_theme_preference",
+];
 
 export function isDemoModeActive() {
   return localStorage.getItem(DEMO_MODE_KEY) === "true";
+}
+
+// Auth now uses an httpOnly cookie set by the backend (never JS-readable).
+// `credentials: "include"` makes fetch send it same-origin and cross-origin
+// when CORS_ORIGINS allows the frontend origin. Older Bearer tokens stored
+// by previous builds are deliberately ignored and purged on sign-out.
+export function purgeLegacyToken() {
+  localStorage.removeItem("triage_jwt_token");
 }
 
 export class ApiError extends Error {
@@ -21,16 +30,15 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path, options = {}) {
-  const token = getStoredToken();
   const headers = {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers,
+    credentials: "include",
   });
 
   if (!response.ok) {
