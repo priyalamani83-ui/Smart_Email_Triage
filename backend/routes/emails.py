@@ -1,14 +1,44 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Email, EmailCreate, EmailUpdate
-from ..services import triage_email
+from ..events import broadcaster
+from ..models import (
+    Email,
+    EmailCreate,
+    EmailFeedback,
+    EmailReplyRequest,
+    EmailSnoozeRequest,
+    EmailUpdate,
+)
+from ..services import analyze_email
 
 router = APIRouter(prefix="/api/emails", tags=["emails"])
 
 
 def serialize_email(email: Email) -> dict:
+    created_iso = (
+        email.created_at.replace(tzinfo=timezone.utc).isoformat()
+        if email.created_at
+        else datetime.now(timezone.utc).isoformat()
+    )
+    summary = email.ai_summary or (
+        f"{email.company} reported a {email.priority.lower()}-priority "
+        f"{email.classification.lower()} issue: {email.subject}."
+    )
+    sentiment = email.sentiment or (
+        "Urgent" if email.priority == "Critical" else "Neutral"
+    )
+    reply_draft = email.reply_draft or (
+        f"Hi {email.sender_name.split()[0]},\n\n"
+        f"Thanks for contacting us regarding \"{email.subject}\". "
+        f"Our team is reviewing this ({email.classification} / {email.priority}) "
+        f"and will update you shortly.\n\nBest regards,\nSupport Operations"
+    )
     return {
         "id": email.id,
         "senderName": email.sender_name,
@@ -22,9 +52,15 @@ def serialize_email(email: Email) -> dict:
         "priority": email.priority,
         "confidence": email.confidence,
         "suggestedAction": email.suggested_action,
+        "aiSummary": summary,
+        "sentiment": sentiment,
+        "replyDraft": reply_draft,
+        "snoozedUntil": email.snoozed_until,
+        "feedbackNote": email.feedback_note,
         "triaged": email.triaged,
         "ticketId": email.ticket_id,
         "unread": email.unread,
+        "createdAt": created_iso,
     }
 
 
@@ -37,8 +73,8 @@ def list_emails(db: Session = Depends(get_db)):
 @router.post("")
 def create_email(payload: EmailCreate, db: Session = Depends(get_db)):
     count = db.query(Email).count()
-    classification, priority, confidence, suggested_action = triage_email(
-        payload.subject, payload.body
+    analysis = analyze_email(
+        payload.subject, payload.body, payload.senderName, payload.company
     )
     email = Email(
         id=f"EML-{109 + count}",
@@ -49,10 +85,13 @@ def create_email(payload: EmailCreate, db: Session = Depends(get_db)):
         preview=payload.preview or payload.body[:180],
         body=payload.body,
         received_at="Just now",
-        classification=classification,
-        priority=priority,
-        confidence=confidence,
-        suggested_action=suggested_action,
+        classification=str(analysis["classification"]),
+        priority=str(analysis["priority"]),
+        confidence=int(analysis["confidence"]),
+        suggested_action=str(analysis["suggested_action"]),
+        ai_summary=str(analysis["ai_summary"]),
+        sentiment=str(analysis["sentiment"]),
+        reply_draft=str(analysis["reply_draft"]),
         triaged=False,
         ticket_id=None,
         unread=True,
@@ -60,7 +99,9 @@ def create_email(payload: EmailCreate, db: Session = Depends(get_db)):
     db.add(email)
     db.commit()
     db.refresh(email)
-    return serialize_email(email)
+    data = serialize_email(email)
+    broadcaster.publish("email_created", data)
+    return data
 
 
 @router.patch("/{email_id}")
@@ -75,7 +116,106 @@ def update_email(email_id: str, payload: EmailUpdate, db: Session = Depends(get_
         email.priority = payload.priority
     if payload.unread is not None:
         email.unread = payload.unread
+    if payload.replyDraft is not None:
+        email.reply_draft = payload.replyDraft
+    if payload.snoozedUntil is not None:
+        email.snoozed_until = payload.snoozedUntil
+    if payload.triaged is not None:
+        email.triaged = payload.triaged
 
     db.commit()
     db.refresh(email)
-    return serialize_email(email)
+    data = serialize_email(email)
+    broadcaster.publish("email_updated", data)
+    return data
+
+
+@router.post("/{email_id}/retriage")
+def retriage_email(email_id: str, db: Session = Depends(get_db)):
+    email = db.query(Email).filter(Email.id == email_id).first()
+    if not email:
+        raise HTTPException(status_code=404, detail="Email not found")
+
+    analysis = analyze_email(
+        email.subject, email.body, email.sender_name, email.company
+    )
+    email.classification = str(analysis["classification"])
+    email.priority = str(analysis["priority"])
+    email.confidence = int(analysis["confidence"])
+    email.suggested_action = str(analysis["suggested_action"])
+    email.ai_summary = str(analysis["ai_summary"])
+    email.sentiment = str(analysis["sentiment"])
+    email.reply_draft = str(analysis["reply_draft"])
+
+    db.commit()
+    db.refresh(email)
+    data = serialize_email(email)
+    broadcaster.publish("email_updated", data)
+    return data
+
+
+@router.post("/{email_id}/feedback")
+def submit_email_feedback(
+    email_id: str, payload: EmailFeedback, db: Session = Depends(get_db)
+):
+    email = db.query(Email).filter(Email.id == email_id).first()
+    if not email:
+        raise HTTPException(status_code=404, detail="Email not found")
+
+    parts = []
+    if payload.expectedClassification:
+        parts.append(f"Expected category: {payload.expectedClassification}")
+        if payload.applyCorrection:
+            email.classification = payload.expectedClassification
+    if payload.expectedPriority:
+        parts.append(f"Expected priority: {payload.expectedPriority}")
+        if payload.applyCorrection:
+            email.priority = payload.expectedPriority
+    if payload.reason:
+        parts.append(f"Note: {payload.reason.strip()}")
+
+    email.feedback_note = " | ".join(parts) if parts else "Marked for label review"
+    db.commit()
+    db.refresh(email)
+    data = serialize_email(email)
+    broadcaster.publish("email_updated", data)
+    return data
+
+
+@router.post("/{email_id}/reply")
+def save_or_send_reply(
+    email_id: str, payload: EmailReplyRequest, db: Session = Depends(get_db)
+):
+    email = db.query(Email).filter(Email.id == email_id).first()
+    if not email:
+        raise HTTPException(status_code=404, detail="Email not found")
+
+    email.reply_draft = payload.replyDraft
+    if payload.send:
+        email.unread = False
+        email.triaged = True
+
+    db.commit()
+    db.refresh(email)
+    data = serialize_email(email)
+    broadcaster.publish("email_updated", data)
+    return data
+
+
+@router.post("/{email_id}/snooze")
+def snooze_email(
+    email_id: str, payload: EmailSnoozeRequest, db: Session = Depends(get_db)
+):
+    email = db.query(Email).filter(Email.id == email_id).first()
+    if not email:
+        raise HTTPException(status_code=404, detail="Email not found")
+
+    until = datetime.now(timezone.utc) + timedelta(minutes=max(5, payload.minutes))
+    email.snoozed_until = until.isoformat()
+    email.unread = False
+
+    db.commit()
+    db.refresh(email)
+    data = serialize_email(email)
+    broadcaster.publish("email_updated", data)
+    return data
